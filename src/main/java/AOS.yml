@@ -1,0 +1,317 @@
+openapi: 3.0.3
+
+info:
+  title: Ingredient Management API
+  description: >
+    API REST de gestion des ingrédients, plats et stocks,
+    développée dans le cadre du TD Spring Boot.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Serveur local de développement
+
+paths:
+
+  /ingredients:
+    get:
+      summary: Récupérer la liste de tous les ingrédients
+      operationId: getAllIngredients
+      tags:
+        - Ingredients
+      responses:
+        "200":
+          description: Liste des ingrédients enregistrés en base de données
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ingredient"
+              example:
+                - id: 1
+                  name: "Tomate"
+                  category: "Légume"
+                  price: 1.50
+                - id: 2
+                  name: "Poulet"
+                  category: "Viande"
+                  price: 5.00
+
+  /ingredients/{id}:
+    get:
+      summary: Récupérer un ingrédient par son identifiant
+      operationId: getIngredientById
+      tags:
+        - Ingredients
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant de l'ingrédient
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: L'ingrédient correspondant à l'identifiant fourni
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ingredient"
+              example:
+                id: 1
+                name: "Tomate"
+                category: "Légume"
+                price: 1.50
+        "404":
+          description: Ingrédient non trouvé
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Ingredient.id=1 is not found"
+
+  /ingredients/{id}/stock:
+    get:
+      summary: Récupérer la valeur du stock d'un ingrédient à une date donnée
+      operationId: getIngredientStock
+      tags:
+        - Ingredients
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant de l'ingrédient
+          schema:
+            type: integer
+            format: int64
+        - name: at
+          in: query
+          required: true
+          description: Date/heure à laquelle on souhaite connaître le stock (format ISO 8601)
+          schema:
+            type: string
+            format: date-time
+          example: "2024-01-15T10:00:00"
+        - name: unit
+          in: query
+          required: true
+          description: Unité de mesure du stock
+          schema:
+            type: string
+            enum:
+              - PCS
+              - KG
+              - L
+          example: "KG"
+      responses:
+        "200":
+          description: Valeur du stock de l'ingrédient pour l'unité et la date spécifiées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockValue"
+              example:
+                unit: "KG"
+                value: 12.5
+        "400":
+          description: Paramètre(s) obligatoire(s) manquant(s)
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Either mandatory query parameter `at` or `unit` is not provided."
+        "404":
+          description: Ingrédient non trouvé
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Ingredient.id=1 is not found"
+
+  /dishes:
+    get:
+      summary: Récupérer la liste de tous les plats
+      operationId: getAllDishes
+      tags:
+        - Dishes
+      responses:
+        "200":
+          description: Liste des plats enregistrés en base de données, avec leurs ingrédients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dish"
+              example:
+                - id: 1
+                  name: "Poulet rôti"
+                  sellingPrice: 12.00
+                  ingredients:
+                    - id: 2
+                      name: "Poulet"
+                      category: "Viande"
+                      price: 5.00
+                    - id: 1
+                      name: "Tomate"
+                      category: "Légume"
+                      price: 1.50
+
+  /dishes/{id}/ingredients:
+    put:
+      summary: Modifier la liste des ingrédients associés à un plat
+      description: >
+        Associe ou dissocie des ingrédients au plat identifié par {id}.
+        Le corps de la requête doit contenir la liste complète des ingrédients
+        à associer au plat après l'opération.
+        Les ingrédients fournis dont les informations diffèrent de ceux enregistrés
+        en base de données sont ignorés (cet endpoint ne permet pas de modifier
+        les données des ingrédients).
+      operationId: updateDishIngredients
+      tags:
+        - Dishes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant du plat
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        description: >
+          Liste des ingrédients à associer au plat.
+          Ce corps de requête est obligatoire.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Ingredient"
+            example:
+              - id: 1
+                name: "Tomate"
+                category: "Légume"
+                price: 1.50
+              - id: 2
+                name: "Poulet"
+                category: "Viande"
+                price: 5.00
+      responses:
+        "200":
+          description: Plat mis à jour avec la nouvelle liste d'ingrédients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dish"
+              example:
+                id: 1
+                name: "Poulet rôti"
+                sellingPrice: 12.00
+                ingredients:
+                  - id: 1
+                    name: "Tomate"
+                    category: "Légume"
+                    price: 1.50
+                  - id: 2
+                    name: "Poulet"
+                    category: "Viande"
+                    price: 5.00
+        "400":
+          description: Corps de la requête manquant ou invalide
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Request body is required and must not be empty."
+        "404":
+          description: Plat non trouvé
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Dish.id=1 is not found"
+
+components:
+  schemas:
+
+    Ingredient:
+      type: object
+      description: Représentation d'un ingrédient
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identifiant unique de l'ingrédient
+          example: 1
+        name:
+          type: string
+          description: Nom de l'ingrédient
+          example: "Tomate"
+        category:
+          type: string
+          description: Catégorie de l'ingrédient
+          example: "Légume"
+        price:
+          type: number
+          format: double
+          description: Prix de l'ingrédient
+          example: 1.50
+      required:
+        - id
+        - name
+        - category
+        - price
+
+    Dish:
+      type: object
+      description: Représentation d'un plat avec ses ingrédients
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identifiant unique du plat
+          example: 1
+        name:
+          type: string
+          description: Nom du plat
+          example: "Poulet rôti"
+        sellingPrice:
+          type: number
+          format: double
+          description: Prix de vente du plat
+          example: 12.00
+        ingredients:
+          type: array
+          description: Liste des ingrédients composant le plat
+          items:
+            $ref: "#/components/schemas/Ingredient"
+      required:
+        - id
+        - name
+        - sellingPrice
+        - ingredients
+
+    StockValue:
+      type: object
+      description: Valeur du stock d'un ingrédient pour une unité donnée
+      properties:
+        unit:
+          type: string
+          description: Unité de mesure du stock
+          enum:
+            - PCS
+            - KG
+            - L
+          example: "KG"
+        value:
+          type: number
+          format: double
+          description: Valeur numérique du stock
+          example: 12.5
+      required:
+        - unit
+        - value
